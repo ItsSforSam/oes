@@ -1,0 +1,16 @@
+[package]
+name = "oes-sys"
+description = "Providing bindings to Odyssey Entertainment System Kernel"
+publish.workspace = true
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[build-dependencies]
+bindgen = {workspace = true}
+# build-rs = {workspace = true}
+[lints]
+workspace = true
+
+[features]
+
