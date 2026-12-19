@@ -1,9 +1,17 @@
+#![no_std]
 //! Handles the scheduler logic
+
+use oes_kernel_core::prelude::*;
 
 /// A Task can be anything
 ///
 /// A user process, a kernel thread
-pub struct Task(());
+pub struct Task{
+    pid:c_int,
+    gid:c_int,
+    // parent:*mut 
+
+};
 
 /// Yields the current thread
 ///
@@ -12,7 +20,11 @@ pub struct Task(());
 /// for synchronization primitives, which may better suit your
 /// needs
 ///
-/// [`sync`]: crate::sync
+/// [`sync`]: oes_kernel_core::sync
+//
+// Update srctree/utils/bindings/shared.rs
+// if any part of this function changes which is exported
+#[unsafe(no_mangle)]
 pub fn yield_now() {
     cfg_if::cfg_if! {
         if #[cfg(miri)]{
@@ -39,3 +51,5 @@ pub fn yield_now() {
         }
     }
 }
+
+

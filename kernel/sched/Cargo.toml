@@ -1,0 +1,12 @@
+[package]
+name = "oes-sched"
+publish.workspace = true
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+oes-kernel-core = {workspace = true}
+spin = {workspace = true}
+[lints]
+workspace = true
