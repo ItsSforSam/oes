@@ -216,7 +216,7 @@ pub fn syscall_impl(input: SyscallItem) -> Result<TokenStream> {
                     Err(Error::new(span, BadReturnType("Cannot pass a rust pointer to Userspace")))?
                     
                 },
-                Type::Reference(reference) => Err(Error::new(span, BadReturnType("Cannot pass a rust pointer to Userspace. If you need to pass a pointer, use a raw pointer")))?,
+                Type::Reference(_) => Err(Error::new(span, BadReturnType("Cannot pass a rust pointer to Userspace. If you need to pass a pointer, use a raw pointer")))?,
                 Type::Infer(_) => Err(Error::new(span, BadReturnType("Cannot infer syscall function. This is to prevent breaking userspace")))?,
                 Type::Macro(_) => Err(Error::new(span, BadReturnType("No macros as return (How do you even get this?)")))?,
                 t => syn::ReturnType::Type(*arrow,Box::new(t.clone())),
@@ -248,7 +248,7 @@ fn get_type_name(type_: &syn::Type) -> Option<String>{
             use syn::Expr;
             let len = match &a.len{
                 Expr::Infer(_) => String::from("_"),
-                Expr::Lit(v) => get_lit_printable(&v),
+                Expr::Lit(v) => get_lit_printable(v),
                 other => unimplemented!("Len expr having {other:?}")
             };
             Some(format!("[{ty};{len}]"))
