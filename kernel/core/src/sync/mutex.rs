@@ -36,7 +36,7 @@ impl<T> Mutex<T> {
         // Acq by itself makes store relaxed
         let ticket = self.next_ticket.fetch_add(1, Ordering::AcqRel);
         while self.next_serving.load(Ordering::Acquire) != ticket {
-            crate::sched::yield_now();
+            oes_sys::shared::yield_now();
         }
         MutexGuard {
             ticket,
