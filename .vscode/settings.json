@@ -10,8 +10,13 @@
     "rust-analyzer.check.command": "clippy",
     "cSpell.words": [
         "miri",
+        "multiboot",
         "Printk",
         "syscall",
+        "xsdt",
         "Zeroable"
     ],
+    "rust-analyzer.cargo.extraArgs": ["-Zbuild-std=core,alloc"],
+    "C_Cpp.copilotHover": "disabled",
+    
 }
