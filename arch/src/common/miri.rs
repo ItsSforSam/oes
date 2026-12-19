@@ -2,17 +2,16 @@
 //!
 //! These are handy if certain things aren't available in testing with Miri.
 //!
-//! Please note that
+//! Please note that these are primarily to resolve a few things that miri cannot validate
+//! like assembly or stuff that is called by intrinsic, like [`memcpy`], which is used for [`core::ptr::copy_nonoverlapping`]
 //!
 //! Modified from [miri_extern.rs]
 //!
 //! [miri_extern.rs]:https://github.com/rust-lang/miri/blob/master/tests/utils/miri_extern.rs>
 
-use core::ptr::NonNull;
+use core::{mem::MaybeUninit, ptr::NonNull};
 
 /// A frame, returned from [`miri_resolve_frame()`]
-///
-/// If you want
 #[repr(C)]
 pub struct MiriFrame {
     // The size of the name of the function being executed, encoded in UTF-8
@@ -26,17 +25,23 @@ pub struct MiriFrame {
     // The function pointer to the function currently being executed.
     // This can be compared against function pointers obtained by
     // casting a function (e.g. `my_fn as *mut ()`)
-    pub fn_ptr: NonNull<()>,
+    fn_ptr: NonNull<()>,
 }
 impl MiriFrame {
     pub fn compare_fn_ptr(&self, other: fn()) -> bool {
         self.fn_ptr.as_ptr() == other as *mut ()
+    }
+    /// Retrieve the internal fn pointer
+    #[must_use]
+    pub fn fn_ptr(&self) -> *mut () {
+        self.fn_ptr.as_ptr()
     }
 }
 /// Miri-provided extern function to get the amount of frames in the current backtrace.
 ///
 /// This is modified from the original signature with the `flags` parameter.
 /// This is simply a wrapper function
+#[inline(always)]
 pub fn miri_backtrace_size() -> usize {
     // SAFETY: flags is `0`
     unsafe { bt_size(0) }
@@ -71,7 +76,10 @@ unsafe extern "Rust" {
     /// This function can be called on any thread (not just the one which obtained `frame`).
     pub unsafe fn miri_resolve_frame(frame: *mut (), flags: u64) -> MiriFrame;
 
-    /// Miri-provided extern function to get the name and filename of the frame provided by `miri_resolve_frame`.
+    /// Miri-provided extern function to get the name and filename of the frame provided by [`miri_resolve_frame`].
+    ///
+    /// # Safety
+    ///
     /// `name_buf` and `filename_buf` should be allocated with the `name_len` and `filename_len` fields of `MiriFrame`.
     /// The flags argument must be `0`.
     pub unsafe fn miri_resolve_frame_names(
@@ -281,7 +289,55 @@ pub fn get_backtrace(buffer: &mut [*mut ()]) {
     // SAFETY: flags is 1, and checked if buffer is the correct length
     unsafe { get_backtrace_raw(1, buffer.as_mut_ptr()) }
 }
-
+/// Resolve a [`MiriFrame`] from [`miri_resolve_frame`]
+///
+/// # Panics
+///
+/// *If `name_buf`'s [`.len`] is too small for the name, determined by
+/// [`MiriFrame.name_len`]
+///
+/// * If `filename_buf`'s [`.len`] is too small for the name, determined by
+/// [`MiriFrame.filename_len`]
+///
+/// [`.len`]: primitive@slice#method.len
+pub fn resolve_frame_names(
+    frame: &MiriFrame,
+    name_buf: &mut [MaybeUninit<u8>],
+    filename_buf: &mut [MaybeUninit<u8>],
+) {
+    assert!(
+        frame.name_len >= name_buf.len(),
+        "name_buf buffer is too small, expected {} got {}",
+        frame.name_len,
+        name_buf.len()
+    );
+    assert!(
+        frame.filename_len >= filename_buf.len(),
+        "filename_buf buffer is too small, expected {} got {}",
+        frame.filename_len,
+        filename_buf.len()
+    );
+    // SAFETY: caller
+    unsafe {
+        miri_resolve_frame_names(
+            frame.fn_ptr.as_ptr(),
+            0,
+            name_buf.as_mut_ptr().cast(),
+            filename_buf.as_mut_ptr().cast(),
+        )
+    }
+}
+/// The implementation of the [`die`] function for when miri is in used
+///
+/// Currently this panics
+///
+/// [`die`]: crate::common::die
+// we wanna avoid having miri hitting our asm as much as possible,
+// which is why it's in arch, we wanna avoid flooding with warnings that
+// it cannot validate our asm
+pub fn die() -> ! {
+    unreachable!("Die function reached")
+}
 #[cfg(all(test, miri))]
 mod test {
     use super::*;
