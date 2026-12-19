@@ -11,7 +11,7 @@ workspace = true
 uefi = {workspace = true, optional = true}
 multiboot2 = {workspace = true, optional = true}
 cfg-if = {workspace = true}
-bytemuck = {workspace = true}
+bytemuck = {workspace = true,features = ["min_const_generics"]}
 spin = {features = ["once"], workspace = true}
 [target.'cfg(target_arch = "x86_64")'.dependencies]
 x86_64 = "0.15.4"
