@@ -10,8 +10,10 @@ members = [
     "drivers/core",
     "kernel/core",
     "kernel/macros",
-    "utils/build-helpers"
-    ]
+    "utils/build-helpers",
+    "kernel/sched",
+    "utils/bindings",
+]
 default-members = ["init/start"]
 
 [workspace.package]
@@ -21,15 +23,22 @@ edition = "2024"
 license = "MIT OR Apache-2.0"
 
 [workspace.dependencies]
-uefi = {version = "0.37.0", default-features = false}
+uefi = {version = "0.37", default-features = false}
 cfg-if = {version = "1"}
 bytemuck = {version = "1", default-features = false, features = ["derive"]}
-spin = {version = "0.10", default-features = false}
-cc = {version = "1", features = ["parallel"]} # for build scripts
+spin = {version = "0.12", default-features = false}
 ringbuf = {version = "0.4.8", default-features = false}
 multiboot2 = {version = "0.24.1",default-features = false}
 log = {version = "0.4", default-features = false}
 serde = {version = "1",default-features = false, features = ["derive"]}
+bitflags = {version  = "2", default-features = false}
+oes-kernel-core = {path = "./kernel/core"} # 
+paste = {version = "1"}
+
+# Build scripts
+bindgen = {version = "0.72"}
+build-rs = {version = "0.3.4"}
+cc = {version = "1", features = ["parallel"]} # for build scripts
 [workspace.lints.clippy]
 arithmetic_side_effects = "deny"
 # Default usually implies no major allocations take place, which can simply not be true
