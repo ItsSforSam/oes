@@ -7,14 +7,16 @@ license.workspace = true
 [dependencies]
 # Be carful adding ANY workspace dependencies
 oes-arch = {path = "../../arch"}
-oes-drivers-core = {path = "../../drivers/core"}
-spin = {workspace = true, features = ["mutex","ticket_mutex","use_ticket_mutex"]}
+spin = {workspace = true, features = []}
 ringbuf = {workspace = true}
 cfg-if = {workspace = true}
 # Not a workspace dependency since we only need back traces defined in one place, ie panic handler
 # The only crate we want to keep defaults as it won't pull in
 unwinding = {version = "0.2",default-features = false, features = ["personality","unwinder","fde-static"]}
 oes-macros = {path = "../macros"}
+bitflags = {workspace = true, features = ["bytemuck"]}
+oes-sys = {path = "../../utils/bindings"}
+paste = {workspace = true}
 log = {workspace = true}
 bytemuck = {workspace = true}
 [lints]

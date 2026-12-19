@@ -42,6 +42,9 @@ name = "bitflags"
 version = "2.11.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "c4512299f36f043ab09a583e57bceb5a5aab7a73db1805848e8fef3c9e8c78b3"
+dependencies = [
+ "bytemuck",
+]
 
 [[package]]
 name = "bytemuck"
@@ -249,6 +252,7 @@ name = "oes-drivers-core"
 version = "0.0.0"
 dependencies = [
  "cfg-if",
+ "oes-kernel-core",
  "uefi",
 ]
 
@@ -272,12 +276,14 @@ dependencies = [
 name = "oes-kernel-core"
 version = "0.0.0"
 dependencies = [
+ "bitflags",
  "bytemuck",
  "cfg-if",
  "log",
  "oes-arch",
- "oes-drivers-core",
  "oes-macros",
+ "oes-sys",
+ "paste",
  "ringbuf",
  "spin",
  "trybuild",
@@ -298,7 +304,30 @@ name = "oes-mm-core"
 version = "0.0.0"
 dependencies = [
  "oes-arch",
+ "oes-kernel-core",
+ "spin",
 ]
+
+[[package]]
+name = "oes-sched"
+version = "0.0.0"
+dependencies = [
+ "oes-kernel-core",
+ "spin",
+]
+
+[[package]]
+name = "oes-sys"
+version = "0.0.0"
+dependencies = [
+ "bindgen",
+]
+
+[[package]]
+name = "paste"
+version = "1.0.15"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "57c0d7b74b563b49d38dae00a0c37d4d6de9b432382b2892f0574ddcae73fd0a"
 
 [[package]]
 name = "prettyplease"
@@ -458,9 +487,9 @@ checksum = "0fda2ff0d084019ba4d7c6f371c95d8fd75ce3524c3cb8fb653a3023f6323e64"
 
 [[package]]
 name = "spin"
-version = "0.10.0"
+version = "0.12.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "d5fe4ccb98d9c292d56fec89a5e07da7fc4cf0dc11e156b41793132775d3e591"
+checksum = "8abadc99fd9c7bbb7d0ca2b31d72a067d0c0dcd7aad25ab8cac71ba91417694b"
 
 [[package]]
 name = "syn"
