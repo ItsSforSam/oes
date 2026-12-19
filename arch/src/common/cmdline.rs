@@ -8,11 +8,11 @@ pub struct CmdLine<'a> {
     inner: spin::Once<&'a crate::common::ascii::AStr>,
 }
 
-impl Default for CmdLine<'a> {
+impl Default for CmdLine<'_> {
     /// Constructs a empty commandline
     fn default() -> Self {
         CmdLine {
-            inner: spin::Once::initialized(&'a AStr::default()),
+            inner: spin::Once::initialized(Default::default()),
         }
     }
 }
