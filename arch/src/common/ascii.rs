@@ -1,7 +1,5 @@
 //! Ascii strings
 use core::ascii::Char as AsciiChar;
-use core::intrinsics::unreachable;
-use core::{fmt::write, ops::Deref};
 
 pub struct NonAsciiPattern(());
 impl core::fmt::Debug for NonAsciiPattern {
