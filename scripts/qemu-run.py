@@ -63,7 +63,8 @@ def compile(triple:"TargetTriple"):
     proc:subprocess.CompletedProcess[str]
     try:
         proc = subprocess.run(
-        *args,check=True
+        args,
+        check=True
         )
     except subprocess.CalledProcessError as e:
         raise CompilerFailedError("RUSTC has failed. Either this is a us bug or rust bug.") from e
@@ -80,15 +81,15 @@ def image(kernel_bin:Path):
 
     dfile = bin / "disk.dd"
     subprocess.run( # create an empty disk image file, 128 megabytes in size. 
-        *["dd","if=/dev/zero",f"of={dfile}", "bs=1048576", "count=128"],
+        ["dd","if=/dev/zero",f"of={dfile}", "bs=1048576", "count=128"],
         check=True
     )
     losetup_cmd = [f"losetup -o {2048*512} --sizelimit {8*1024*1024} --show -f ".split(),f"{dfile}"]
     print("We need you to enter your password to allow loop devices")
     e = subprocess.run(
-        *losetup_cmd,
+        losetup_cmd,
     )
-    if e.returncode != 0 and "Permission denied" in e.stderr:
+    if e.returncode != 0 and b"Permission denied" in e.stderr:
         # We use pkexec instead of sudo due to two things
         # 1. We don't need to interact with passwords
         # 2. We don't need to use `sudo -S`
