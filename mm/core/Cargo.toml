@@ -9,3 +9,5 @@ workspace = true
 
 [dependencies]
 oes-arch = {path = "../../arch"}
+spin = {workspace = true, features = ["lazylock"]}
+oes-kernel-core = {workspace = true}
