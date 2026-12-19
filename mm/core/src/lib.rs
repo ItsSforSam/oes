@@ -1,6 +1,8 @@
 //! The core components required for memory management
 #![no_std]
 #![feature(allocator_api)]
+#![feature(negative_impls)]
+pub(crate) mod core;
 mod kalloc;
 mod ualloc;
 mod valloc;
