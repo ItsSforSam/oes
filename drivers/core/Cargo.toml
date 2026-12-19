@@ -7,6 +7,7 @@ license.workspace = true
 [dependencies]
 uefi = {workspace = true, optional = true}
 cfg-if ={workspace = true}
+oes-kernel-core = {workspace = true}
 [features]
 uefi = ["dep:uefi"]
 
