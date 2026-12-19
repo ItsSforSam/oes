@@ -1,6 +1,5 @@
-#[panic_handler]
-#[cfg(not(any(test, feature = "libtest")))]
-fn panic_handler(_: &core::panic::PanicInfo) -> ! {
+#[cfg_attr(not(any(test, feature = "libtest")), panic_handler)]
+pub fn panic_handler(_: &core::panic::PanicInfo) -> ! {
     loop {
         //@TODO: implement proper panic handler
         core::hint::spin_loop();
