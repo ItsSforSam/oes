@@ -11,6 +11,7 @@
 #![feature(core_intrinsics)]
 #![feature(ascii_char)]
 #![feature(allocator_api)]
+#![feature(marker_trait_attr)]
 #![expect(internal_features, reason = "for core::intrinsics::abort")]
 #![allow(unused_features, reason = "Not all architectures use all features")]
 // NOTE: due to how optimization passes work, builtins can still be called
@@ -26,7 +27,7 @@ unsafe extern "C-unwind" {
     ///
     /// [actual docs]: ::oes_init_start_impl::start_kernel
     #[allow(unused)]
-    pub unsafe fn start_kernel() -> !;
+    unsafe fn start_kernel() -> !;
 }
 cfg_if::cfg_if! {
     if #[cfg(target_arch = "x86_64")]{
@@ -61,8 +62,8 @@ pub mod common {
 
     /// Use [`memcmp`] whenever possible. This definition is simply here for completeness
     #[deprecated = "bcmp() is identical to memcmp(); use the latter instead."]
-    #[expect(clippy::missing_panics_doc)]
-    #[expect(deprecated)]
+    // #[expect(clippy::missing_panics_doc)]
+    #[expect(deprecated, clippy::missing_safety_doc)]
     pub unsafe fn bcmp(s1: *const u8, s2: *const u8, size: usize) -> i32 {
         // SAFETY: caller guarantees safety requirements
         unsafe { current::mem::bcmp(s1, s2, size) }
@@ -146,8 +147,8 @@ pub mod common {
     /// * `s` must be valid for reads
     /// * `s` must point to a null terminated [c-string].
     /// * If using with [strndup(3p)] or equivalent functions, ensure to add `+1`
-    /// to the return to guarantee that the null terminator is captured. As well
-    /// as any other [off by one errors] do not occur
+    ///   to the return to guarantee that the null terminator is captured. As well
+    ///   as any other [off by one errors] do not occur
     ///
     // No, you cannot just add +1. Unfortunately, this can allow errors as devs
     // expect it not to include null terminator in the output
@@ -181,6 +182,22 @@ pub mod common {
     pub unsafe fn abort() -> ! {
         core::intrinsics::abort()
     }
+    /// Kill the kernel, no backtrace, nothing
+    ///
+    /// Do this when
+    ///
+    /// # Difference with panicking
+    ///
+    /// When you (rarely) use [`panic!`], you should still expect some sort of output to the screen
+    /// and don't wanna bring the whole system down. The program is panicking, not committing suicide.
+    ///
+    /// You would call
+    #[unsafe(export_name = "__die")]
+    #[cold]
+    #[inline(never)]
+    pub extern "C" fn die() -> ! {
+        crate::current::die()
+    }
 }
 #[cfg(test)]
 #[expect(clippy::undocumented_unsafe_blocks, reason = "We are testing here.")]
@@ -191,4 +208,9 @@ mod tests {
     fn test_empty_strlen() {
         // assert_eq!(common::strlen())
     }
+}
+
+pub(crate) mod __private {
+    #[marker]
+    pub trait Sealed {}
 }
