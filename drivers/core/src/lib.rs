@@ -10,7 +10,6 @@ use core::{
 };
 pub mod error;
 pub mod generic;
-pub mod io;
 
 // use downcast_rs::{Downcast, impl_downcast};
 /// Generic Driver trait
@@ -24,46 +23,24 @@ pub mod io;
 ///
 /// # SAFETY
 ///
-pub unsafe trait Driver: Sized {
-    /// A unique handle for the driver
-    const NAME: &str;
-    /// A slice of handles that the driver depends on
-    ///
-    /// This will allow them to be loaded before
-    ///
-    /// If nothing is needing to be depended on, leave default which is blank
-    const DEPENDS: &[&str] = &[];
-    fn init(obj: &mut DriverObject<'_>) -> Result<Self, error::DeviceError>;
+pub unsafe trait Driver: Sync {
+    fn get_driver_obj(&self) -> DriverObject<'_>;
+
+    fn get_name(&self) -> &str {
+        self.get_driver_obj().get_name()
+    }
+}
+/// A special trait that every [`Driver`] needs to impl
+///
+#[diagnostic::on_unimplemented(
+    message = "{Self} does not implement `DriverInit`. Driver cannot be initialized without DriverInit"
+)]
+pub trait DriverInit: Driver {
+    /// Initialize a driver
+    fn init(obj: &mut DriverObject<'_>) -> Result<Self, ::oes_kernel_core::error::Errno>;
 }
 // impl_downcast!(Device);
-#[repr(transparent)]
-pub struct Opaque<T> {
-    value: UnsafeCell<MaybeUninit<T>>,
-    /// We cannot have this type being moved around
-    _pin: PhantomPinned,
-}
 
-impl<T> Opaque<T> {
-    pub const fn new(value: T) -> Self {
-        Opaque {
-            value: UnsafeCell::new(MaybeUninit::new(value)),
-            _pin: PhantomPinned,
-        }
-    }
-
-    pub const fn unit() -> Self {
-        Opaque {
-            value: UnsafeCell::new(MaybeUninit::uninit()),
-            _pin: PhantomPinned,
-        }
-    }
-    pub const fn zeroed() -> Self {
-        Opaque {
-            value: UnsafeCell::new(MaybeUninit::zeroed()),
-            _pin: PhantomPinned,
-        }
-    }
-}
 #[derive(PartialEq, Eq, Default, Debug)]
 pub enum DriverState {
     /// Not done initializing
@@ -90,10 +67,17 @@ pub struct DriverObject<'obj> {
     /// If NULL, this is a no-op
     unload: *const (),
 }
-
+unsafe impl core::marker::Sync for DriverObject {}
 impl<'obj> DriverObject<'obj> {
-    pub fn change_drop<T: Sized>(&mut self, drop: unsafe fn(&mut T)) {
-        self.unload = drop as *const ()
+    pub fn change_drop<T: Sized, F: FnOnce(&mut T) + core::marker::Send + core::marker::Sync>(
+        &mut self,
+        drop: F,
+    ) {
+        // Allows
+        extern "C" fn d(a: *mut ()) {
+            drop(unsafe { &mut *a.cast() });
+        }
+        self.unload = d as *const ()
     }
     pub fn get_name(&self) -> &str {
         self.name
@@ -109,7 +93,15 @@ impl Default for DriverObject<'_> {
         }
     }
 }
-
+impl core::fmt::Debug for DriverObject<'_> {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        f.debug_struct("DriverObject")
+            .field("name", &self.name)
+            .field("state", &self.state)
+            .field("unload", &self.unload)
+            .finish_non_exhaustive()
+    }
+}
 trait StoreDriver: Sized {
     fn store_into(&mut self, obj: &mut DriverObject);
 }
@@ -126,6 +118,7 @@ impl<T: Driver + Sized> StoreDriver for T {
 
 // Based on linux's module_memory:
 // https://github.com/torvalds/linux/blob/master/include/linux/module.h#L356-L364
+#[repr(C)]
 pub struct DriverMemory<'driver> {
     base: NonNull<()>,
     size: usize,
