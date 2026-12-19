@@ -2,11 +2,10 @@
 //!
 //! [`print!`]: crate::print
 //! [`println!`]: crate::println
+use crate::io::{Write, no_op};
 pub use crate::prelude::*;
 use core::fmt;
 use liballoc::boxed::Box;
-use oes_drivers_core::io::{self, Write, no_op};
-
 #[doc(hidden)]
 pub fn _print(msg: fmt::Arguments<'_>) {}
 
@@ -48,28 +47,30 @@ pub fn printk<T: AsRef<str>>(msg: T) -> Option<usize> {
 /// safety requirements when outside of Rust (like C or assembly)
 ///
 /// # Arguments
-/// * `size` is bytes
-/// * `string` is the start of a UTF-8 encoding string
-/// # Safety
-///
-/// *`string` should point to a valid string up to `size` bytes.
-/// ** Unless size is zero, in which,`string` is allowed to be [dangling] but not null
-///
+/// * `level` - determins which log level
+/// * `string` - is a formattable string. Follows printf semantics
 /// # Returns
 /// * How many bytes written.
-/// * Unless [`usize::MAX`] (or -1 is signed), An error occurred (Equivalent to [`printk`] return [`None`])
+/// * Unless [`u8::MAX`] (or -1 is signed), An error occurred (Equivalent to [`printk`] return [`None`])
 ///
 /// [dangling]: core::ptr::dangling
-#[deprecated(note = "Use normal `printk` function when interfacing in Rust", suggestion = "printk")]
+#[deprecated(
+    note = "Use normal `printk` function when interfacing in Rust",
+    suggestion = "println"
+)]
 #[unsafe(export_name = "printk")]
 #[expect(unused)]
-pub unsafe extern "C" fn _printk(level: u8, string: *const u8, size: usize) -> usize {
+pub unsafe extern "C-unwind" fn _printk(level: c_char, string: *const c_char, args: ...) -> c_int {
     assert!(!string.is_null());
     // SAFETY: Caller guarantees the `string` is valid up-to `size` bytes
-    let input = unsafe { core::slice::from_raw_parts(string, size) };
-    // SAFETY: caller guarantees that the slice of memory is valid UTF-8
-    let buf = unsafe { str::from_utf8_unchecked(input) };
-    printk(buf).unwrap_or(usize::MAX) as usize
+    let input = unsafe { CStr::from_ptr(string) };
+    // We may want to panic if invalid format. If it's such a performance lose
+    // we can use `str::from_utf8_unchecked(input.as_bytes())`
+    let buf = match input.to_str() {
+        Ok(v) => v,
+        Err(_) => panic!("\nInvalid UTF-8 passed from C via printk. Sequence {:?}", input),
+    };
+    printk(buf).unwrap_or(c_int::MAX as usize) as c_int
 }
 
 // We have to do this cause life time rules...for some reason
@@ -80,17 +81,16 @@ pub unsafe extern "C" fn _printk(level: u8, string: *const u8, size: usize) -> u
 //        let n: &'static _ = &no_op();
 //        PrintkWriter {
 //           ptr: UnsafeCell::new(n),
-//            lock: TicketMutex::new(()),
+//            lock: Mutex::new(()),
 //        }
 // }
 
 mod writer {
-    use super::{Box, Write};
+    use super::{Box, Write, no_op};
     use crate::prelude::*;
     use core::ops::{Deref, DerefMut};
 
-    use oes_drivers_core::io::no_op;
-    use spin::mutex::{TicketMutex, TicketMutexGuard};
+    use crate::sync::mutex::{Mutex, MutexGuard};
 
     pub fn get_writer() -> PrintkWriter {
         // PrintkWriter(())
@@ -113,23 +113,22 @@ mod writer {
         /// this is due the notion
         ///
         /// [`NoOp`]:oes_drivers_core::io::NoOp
-        inner: TicketMutex<Option<Box<dyn Write>>>,
+        inner: Mutex<Option<Box<dyn Write>>>,
     }
 
     impl PrintkWriter {
         const fn new() -> PrintkWriter {
             PrintkWriter {
-                inner: TicketMutex::new(None),
+                inner: Mutex::new(None),
             }
         }
         #[expect(unreachable_code)]
         pub fn lock<'a>(&'a self) -> PrintkLock<'a> {
             let mut lock = self.inner.lock();
-            todo!();
+
             match *lock {
                 Some(ref _v) => { /* Nothing */ }
                 None => {
-                    todo!();
                     let n: &dyn Write = &no_op();
                     let l = &mut *lock;
                     // We hold the lock
@@ -165,7 +164,7 @@ mod writer {
     ///
     /// Once this value goes out out scope
     pub struct PrintkLock<'a> {
-        inner: TicketMutexGuard<'a, Option<liballoc::boxed::Box<dyn Write>>>,
+        inner: MutexGuard<'a, Option<liballoc::boxed::Box<dyn Write>>>,
     }
 
     impl<'a> Deref for PrintkLock<'a> {
