@@ -1,5 +1,9 @@
 use x86_64::structures::idt;
 
+// SAFETY: should only be mutated once
+// @TODO: have it be edited at all to be initallized
+pub(crate) static INTERRUPTS: Option<Idt> = None;
+
 #[repr(transparent)]
 pub struct Idt {
     inner: idt::InterruptDescriptorTable,
@@ -9,7 +13,7 @@ impl Idt {
     /// This constructs the Interrupt Descriptor Table and places all the necessary handlers into
     pub fn new() -> Idt {
         let mut inter = idt::InterruptDescriptorTable::new();
-
+        inter.double_fault.set_handler_fn(double_fault);
         Idt {
             inner: inter,
         }
@@ -41,6 +45,6 @@ impl AsMut<idt::InterruptDescriptorTable> for Idt {
     }
 }
 
-extern "x86-interrupt" fn double_fault(frame: idt::InterruptStackFrame) -> ! {
+extern "x86-interrupt" fn double_fault(frame: idt::InterruptStackFrame, error: u64) -> ! {
     todo!()
 }
