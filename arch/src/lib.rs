@@ -184,20 +184,36 @@ pub mod common {
     }
     /// Kill the kernel, no backtrace, nothing
     ///
-    /// Do this when
+    /// You would call it in early start up or in a really broken state
     ///
     /// # Difference with panicking
     ///
     /// When you (rarely) use [`panic!`], you should still expect some sort of output to the screen
     /// and don't wanna bring the whole system down. The program is panicking, not committing suicide.
     ///
-    /// You would call
-    #[unsafe(export_name = "__die")]
+    /// # Exact behavior
+    ///  
+    /// What this function does exactly depends on the architecture and what is deemed best and
+    /// the exact behavior shouldn't be relied upon as it may sometimes cause a triple fault (which forces a reset on x86) while other times it just
+    /// stall and loop forever, or cut the power
+    ///
+    /// The few gurantees should include:
+    /// * Shouldn't panic (as panic handler is free to call this function if it seems fit)
+    /// * acquire locks (or as little locks as possible)
+    /// * Make as little assumptions as possible as it can be called before things are properly initialized
     #[cold]
-    #[inline(never)]
-    pub extern "C" fn die() -> ! {
+    pub fn die() -> ! {
+        #[cfg(miri)]
+        crate::common::miri::die();
+
         crate::current::die()
     }
+}
+#[unsafe(no_mangle)]
+#[cold]
+#[doc(hidden)]
+extern "C" fn __die() -> ! {
+    common::die()
 }
 #[cfg(test)]
 #[expect(clippy::undocumented_unsafe_blocks, reason = "We are testing here.")]

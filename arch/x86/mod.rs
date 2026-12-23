@@ -318,17 +318,22 @@ impl<T: ValidPortValue, Op: ReadPortOp> Port<T, Op> {
 
 /// Kill the kernel, no backtrace, nothing
 #[rustfmt::skip]
-pub extern "C" fn die() -> ! {
+#[track_caller] // even with no panics, useful for debugging
+pub fn die() -> ! {
+    let inter = core::pin::pin!(x86_64::structures::idt::InterruptDescriptorTable::new());
+    // SAFETY: we never return so it's never returned and we pin it in memory so it's never moved
+    // within the short lifetime
+    unsafe {inter.load_unsafe();}
     unsafe {
         core::arch::asm!{
             "cli", // disable interrupts
-            "JMP 0xFFFF:0", // jump into
-    
+            "int3", // trigger breakpoint, which goes #GP -> #GP -> #DF -> Triple Fault
         options(att_syntax,nostack )
         };
         
         
     }
+    // We loop here to better ensure
     loop{
             unsafe {core::arch::asm!{
             "hlt",
