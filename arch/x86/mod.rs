@@ -1,3 +1,4 @@
+#![deny(clippy::inline_asm_x86_intel_syntax)]
 use core::{
     fmt::{self, Debug},
     marker::PhantomData,
